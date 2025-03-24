@@ -46,7 +46,7 @@ def generate_chart():
         logger.info("Chart saved locally as chart.png upload_file")
 
         # Upload to S3
-        bucket_name = "agent-document-analysis-documents"
+        bucket_name = "agent-document-analysis-result-analysis"
         object_key = "chart.png"
 
         s3_client.upload_file(local_filename, bucket_name, object_key)
