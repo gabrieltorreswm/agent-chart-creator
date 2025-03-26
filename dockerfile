@@ -8,7 +8,7 @@ WORKDIR /app
 COPY app.py /app/
 
 # Install dependencies
-RUN pip install --no-cache-dir numpy matplotlib flask boto3
+RUN pip install --no-cache-dir numpy matplotlib flask  boto3
 
 EXPOSE 8080
 

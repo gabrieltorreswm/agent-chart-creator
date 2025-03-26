@@ -1,7 +1,7 @@
 
 #Publish a new image on the repository
 
-    aws ecr-public get-login-password --region us-east-1 | docker login --username AWS --password-stdin public.ecr.aws/p8c6l9b5
+    aws ecr-public get-login-password --profile bb-observability-pro | docker login --username AWS --password-stdin public.ecr.aws/p8c6l9b5
 
     docker build -t agent-chart-creator .
 
