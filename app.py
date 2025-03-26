@@ -41,14 +41,14 @@ def subcription():
 def generate_chart(model_response, transactionId):
     try:
         model_response = json.loads(model_response)
-        logger.info(f" model_response {json.loads(model_response)}")
+        logger.info(f" model_response {model_response}")
 
         cost_app_per_month = model_response["costSummary"]["costByAppsPerMonths"]
-        logger.info(f" cost_app_per_month: {json.loads(cost_app_per_month)}")
+        logger.info(f" cost_app_per_month: {json.dumps(cost_app_per_month)}")
 
-        grouped = defaultdict(dict)
-        apps = set()
-        months = set()
+        grouped = defaultdict(lambda: defaultdict(float))
+        all_apps = set()
+        all_months = set()
 
         # Organize data by month and application
         for entry in cost_app_per_month:
@@ -56,58 +56,46 @@ def generate_chart(model_response, transactionId):
             month = entry["month"]
             cost = float(entry["cost"].replace("$", ""))
 
-            grouped[month][app] = cost
-            apps.add(app)
-            months.add(month)
+            grouped[month][app] += cost
+            all_apps.add(app)
+            all_months.add(month)
 
-        apps = sorted(apps)
-        months = sorted(months)
+        months = sorted(all_months)
+        apps = sorted(all_apps)
 
-        app_costs = {app: [grouped[month].get(app, 0) for month in months] for app in apps}
-
+        # Prepare data for stacking
+        bottom = [0] * len(months)
         x = range(len(months))
-        bar_width = 0.8 / len(apps)
 
-        plt.figure(figsize=(14, 6))
+        plt.figure(figsize=(12, 6))
 
-        for idx, app in enumerate(apps):
-            offset = [i + idx * bar_width for i in x]
-            bars = plt.bar(offset, app_costs[app], bar_width, label=app)
+        for app in apps:
+            values = [grouped[month].get(app, 0) for month in months]
+            bars = plt.bar(x, values, bottom=bottom, label=app)
 
-            for bar, cost_value in zip(bars, app_costs[app]):
+            # Add value labels centered in each segment
+            for idx, bar in enumerate(bars):
                 height = bar.get_height()
-                label = f"${cost_value:.2f}"
-
-                if height > 20:
-                    # Label inside the bar (white text)
+                if height > 6:  # only label noticeable chunks
                     plt.text(
                         bar.get_x() + bar.get_width() / 2,
-                        height - 10,
-                        label,
+                        bottom[idx] + height / 2,
+                        f"${height:.0f}",
                         ha="center",
-                        va="bottom",
+                        va="center",
                         color="white",
                         fontsize=8,
-                        fontweight='bold'
+                        fontweight="bold"
                     )
-                else:
-                    # Label above the bar (black text)
-                    plt.text(
-                        bar.get_x() + bar.get_width() / 2,
-                        height + 2,
-                        label,
-                        ha="center",
-                        va="bottom",
-                        color="black",
-                        fontsize=8
-                    )
+            bottom = [bottom[i] + values[i] for i in range(len(values))]
 
+        # Chart details
         plt.xlabel("Month")
-        plt.ylabel("Cost ($)")
-        plt.title("Costo Mensual Por Aplicacion")
-        plt.xticks([i + bar_width for i in x], months)
-        plt.legend(title="Application", loc="upper right")
-        plt.grid(axis='y', linestyle='--', alpha=0.5)
+        plt.ylabel("Total Cost ($)")
+        plt.title("Total Monthly Cost Split by Application")
+        plt.xticks(x, months)
+        plt.legend(title="Applications", bbox_to_anchor=(1.05, 1), loc="upper left")
+        plt.grid(axis="y", linestyle="--", alpha=0.4)
 
         object_key = f"cost-chart-{transactionId}.png"
         plt.tight_layout()
