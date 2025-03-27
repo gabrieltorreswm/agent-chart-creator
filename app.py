@@ -92,11 +92,11 @@ def generate_chart(model_response, transactionId):
             bottom = [bottom[i] + values[i] for i in range(len(values))]
 
         # Chart details
-        plt.xlabel("Month")
-        plt.ylabel("Total Cost ($)")
+        plt.xlabel("Mes")
+        plt.ylabel("Costo Total ($)")
         plt.title("Costos Mensuales por Application")
         plt.xticks(x, months)
-        plt.legend(title="Applications", bbox_to_anchor=(1.05, 1), loc="upper left")
+        plt.legend(title="Aplicaciones", bbox_to_anchor=(1.05, 1), loc="upper left")
         plt.grid(axis="y", linestyle="--", alpha=0.4)
 
         object_key = f"cost-chart-{transactionId}.png"
