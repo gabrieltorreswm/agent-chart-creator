@@ -6,6 +6,7 @@ import logging
 import boto3
 from collections import defaultdict
 
+eventbridge = boto3.client("events")
 s3_client = boto3.client("s3")
 dynamodb = boto3.resource("dynamodb")
 
@@ -31,6 +32,7 @@ def subcription():
         response_table_transaction = get_transaction_by_id(transactionId)
         logger.info(f" response_dynamodb {response_table_transaction}")
         generate_chart(response_table_transaction['response_model'],transactionId)
+        send_eventbridge_message(transactionId)
 
         return jsonify({"message": "Start building a chart", "data":data}), 200
    except Exception as ex:
@@ -134,5 +136,25 @@ def get_transaction_by_id(transaction_id):
         logger.info(f"Error getting item: {ex}")
         return None
     
+def send_eventbridge_message(transaction_id):
+    try:
+        response = eventbridge.put_events(
+            Entries=[
+                {
+                    "Source": "agent.document.analysis",  # should match the rule's `source`
+                    "DetailType": "summary_notify",        # should match the rule's `detail_type`
+                    "Detail": json.dumps({
+                        "transactionId": transaction_id
+                    }),
+                    "EventBusName": "default"  # unless you're using a custom EventBus
+                }
+            ]
+        )
+
+        logger.info(f"✅ EventBridge message sent: {response}")
+        return response
+    except Exception as ex:
+        logger.error(f"❌ Failed to send EventBridge message: {ex}")
+
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=8080, debug=True)
