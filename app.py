@@ -94,7 +94,7 @@ def generate_chart(model_response, transactionId):
         # Chart details
         plt.xlabel("Month")
         plt.ylabel("Total Cost ($)")
-        plt.title("Total Monthly Cost Split by Application")
+        plt.title("Costos Mensuales por Application")
         plt.xticks(x, months)
         plt.legend(title="Applications", bbox_to_anchor=(1.05, 1), loc="upper left")
         plt.grid(axis="y", linestyle="--", alpha=0.4)
