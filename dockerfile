@@ -6,6 +6,7 @@ WORKDIR /app
 
 # Copy application files
 COPY app.py /app/
+COPY charts /app/charts
 
 # Install dependencies
 RUN pip install --no-cache-dir numpy matplotlib flask  boto3

@@ -2,6 +2,10 @@ import logging
 from collections import defaultdict
 import matplotlib.pyplot as plt
 import boto3
+import json
+from datetime import datetime
+from dateutil.relativedelta import relativedelta  # pip install python-dateutil
+from itertools import cycle
 
 s3_client = boto3.client("s3")
 
@@ -11,14 +15,15 @@ logger = logging.getLogger(__name__)
 def generate_chart(model_response, transactionId):
     try:
         model_response = json.loads(model_response)
-        logger.info(f" model_response {model_response}")
+        logger.info(f"model_response: {model_response}")
 
         cost_app_per_month = model_response["costSummary"]["costByAppsPerMonths"]
-        logger.info(f" model_response: {cost_app_per_month}")
+        variationPercentage = model_response["forecasting"]["variationPercentage"]
+        logger.info(f"cost_app_per_month: {json.dumps(cost_app_per_month)}")
 
-        grouped = defaultdict(dict)
-        apps = set()
-        months = set()
+        grouped = defaultdict(lambda: defaultdict(float))
+        all_apps = set()
+        all_months = set()
 
         # Organize data by month and application
         for entry in cost_app_per_month:
@@ -26,118 +31,80 @@ def generate_chart(model_response, transactionId):
             month = entry["month"]
             cost = float(entry["cost"].replace("$", ""))
 
-            grouped[month][app] = cost
-            apps.add(app)
-            months.add(month)
+            grouped[month][app] += cost
+            all_apps.add(app)
+            all_months.add(month)
 
-        apps = sorted(apps)
-        months = sorted(months)
+         # Add "10% projection" as a virtual application per month
+        for month in all_months:
+            total = sum(grouped[month][app] for app in grouped[month])
+            grouped[month]["tax_10"] = total * 0.10
+            all_apps.add("tax_10")
 
-        # Create dataset for each app per month
-        app_costs = {app: [grouped[month].get(app, 0) for month in months] for app in apps}
+        # Forecasting: add one future month with +10% per app
+        latest_month = max(all_months)
+        dt_latest = datetime.strptime(latest_month, "%Y-%m")
+        next_month = (dt_latest + relativedelta(months=1)).strftime("%Y-%m")
 
+        for app in all_apps:
+            last_value = grouped[latest_month].get(app, 0)
+            projected_value = last_value * float(variationPercentage)  # 10% increase
+            grouped[next_month][app] = projected_value
+
+        # Add forecast month
+        all_months.add(next_month)
+        months = sorted(all_months)
+        apps = sorted(all_apps)
+
+        # Prepare for plotting
+        bottom = [0] * len(months)
         x = range(len(months))
-        bar_width = 0.8 / len(apps)  # keep total bar group width < 1
 
         plt.figure(figsize=(12, 6))
 
-        for idx, app in enumerate(apps):
-            offset = [i + idx * bar_width for i in x]
-            plt.bar(offset, app_costs[app], bar_width, label=app)
+        # Get the default color cycle
+        color_cycle = cycle(plt.rcParams['axes.prop_cycle'].by_key()['color'])
 
-        plt.xlabel("Month")
-        plt.ylabel("Cost ($)")
-        plt.title("Monthly Cost per Application")
-        plt.xticks([i + bar_width for i in x], months)
-        plt.legend()
-        plt.grid(axis='y')
+        for app in apps:
+            values = [grouped[month].get(app, 0) for month in months]
 
-        object_key = f"cost-chart-{transactionId}.png"
-        plt.tight_layout()
-        plt.savefig(object_key)
-        plt.close()
+            # Get the next default color for this app
+            default_color = next(color_cycle)
 
-        logger.info("Chart saved locally as chart.png upload_file")
+            # Set colors: forecast month in orange, others in default
+            bar_colors = [ "#001c90" if month == next_month else default_color for month in months ]
 
-        # Upload to S3
-        bucket_name = "agent-document-analysis-result-analysis"
 
-        s3_client.upload_file(object_key, bucket_name, object_key)
-        logger.info(f"Chart uploaded to s3://{bucket_name}/{object_key}")
-    except Exception as e:
-        logger.info(f"Error uploading to S3: {e}")
-
-def generate_chart2(model_response, transactionId):
-    try:
-        model_response = json.loads(model_response)
-        logger.info(f" model_response {model_response}")
-
-        cost_app_per_month = model_response["costSummary"]["costByAppsPerMonths"]
-        logger.info(f" cost_app_per_month: {json.dumps(cost_app_per_month)}")
-
-        grouped = defaultdict(dict)
-        apps = set()
-        months = set()
-
-        # Organize data by month and application
-        for entry in cost_app_per_month:
-            app = entry["application"]
-            month = entry["month"]
-            cost = float(entry["cost"].replace("$", ""))
-
-            grouped[month][app] = cost
-            apps.add(app)
-            months.add(month)
-
-        apps = sorted(apps)
-        months = sorted(months)
-
-        app_costs = {app: [grouped[month].get(app, 0) for month in months] for app in apps}
-
-        x = range(len(months))
-        bar_width = 0.8 / len(apps)
-
-        plt.figure(figsize=(14, 6))
-
-        for idx, app in enumerate(apps):
-            offset = [i + idx * bar_width for i in x]
-            bars = plt.bar(offset, app_costs[app], bar_width, label=app)
-
-            for bar, cost_value in zip(bars, app_costs[app]):
+            bars = plt.bar(x, values, bottom=bottom, label=app, color=bar_colors)
+            # Add value labels centered in each segment
+            for idx, bar in enumerate(bars):
                 height = bar.get_height()
-                label = f"${cost_value:.2f}"
-
-                if height > 20:
-                    # Label inside the bar (white text)
+                if height > 6:
                     plt.text(
                         bar.get_x() + bar.get_width() / 2,
-                        height - 10,
-                        label,
+                        bottom[idx] + height / 2,
+                        f"${height:.0f}",
                         ha="center",
-                        va="bottom",
+                        va="center",
                         color="white",
                         fontsize=8,
-                        fontweight='bold'
-                    )
-                else:
-                    # Label above the bar (black text)
-                    plt.text(
-                        bar.get_x() + bar.get_width() / 2,
-                        height + 2,
-                        label,
-                        ha="center",
-                        va="bottom",
-                        color="black",
-                        fontsize=8
+                        fontweight="bold"
                     )
 
-        plt.xlabel("Month")
-        plt.ylabel("Cost ($)")
-        plt.title("Costo Mensual Por Aplicacion")
-        plt.xticks([i + bar_width for i in x], months)
-        plt.legend(title="Application", loc="upper right")
-        plt.grid(axis='y', linestyle='--', alpha=0.5)
+            bottom = [bottom[i] + values[i] for i in range(len(values))]
 
+        # Chart details
+        plt.xlabel("Mes")
+        plt.ylabel("Costo Total ($)")
+        plt.title("Costos Mensuales por Aplicación (incluye proyección el ultimo mes)")
+        plt.xticks(x, months, rotation=45)
+        plt.legend(title="Aplicaciones", bbox_to_anchor=(1.05, 1), loc="upper left")
+        plt.grid(axis="y", linestyle="--", alpha=0.4)
+
+        # Optional: annotate that the last month is forecasted
+        plt.figtext(0.99, 0.01, f"Proyección para {next_month}", ha="right", fontsize=8, color="gray")
+
+        # Save chart
         object_key = f"cost-chart-{transactionId}.png"
         plt.tight_layout()
         plt.savefig(object_key)
@@ -147,8 +114,8 @@ def generate_chart2(model_response, transactionId):
 
         # Upload to S3
         bucket_name = "agent-document-analysis-result-analysis"
-
         s3_client.upload_file(object_key, bucket_name, object_key)
         logger.info(f"Chart uploaded to s3://{bucket_name}/{object_key}")
+
     except Exception as e:
         logger.info(f"Error generate chart and save s3: {e}")
