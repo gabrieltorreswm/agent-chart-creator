@@ -56,6 +56,8 @@ def generate_chart(model_response, transactionId):
         months = sorted(all_months)
         apps = sorted(all_apps)
 
+        #add proyeccion
+        months[-1] = f"{months[-1]} (Proyección)"
         # Prepare for plotting
         bottom = [0] * len(months)
         x = range(len(months))
@@ -63,7 +65,19 @@ def generate_chart(model_response, transactionId):
         plt.figure(figsize=(12, 6))
 
         # Get the default color cycle
-        color_cycle = cycle(plt.rcParams['axes.prop_cycle'].by_key()['color'])
+        #color_cycle = cycle(plt.rcParams['axes.prop_cycle'].by_key()['color'])
+
+        # Softer, pastel-style color cycle
+        color_cycle = cycle([
+            "#A1C9F4",  # soft blue
+            "#FFB482",  # soft orange
+            "#8DE5A1",  # soft green
+            "#FF9F9B",  # soft red
+            "#D0BBFF",  # soft purple
+            "#DEBB9B",  # soft brown
+            "#FAB0E4",  # soft pink
+            "#CFCFCF"   # light gray
+        ])
 
         for app in apps:
             values = [grouped[month].get(app, 0) for month in months]
@@ -72,7 +86,7 @@ def generate_chart(model_response, transactionId):
             default_color = next(color_cycle)
 
             # Set colors: forecast month in orange, others in default
-            bar_colors = [ "#001c90" if month == next_month else default_color for month in months ]
+            bar_colors = [ "#A1C9F4" if month == next_month else default_color for month in months ]
 
 
             bars = plt.bar(x, values, bottom=bottom, label=app, color=bar_colors)
