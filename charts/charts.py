@@ -54,10 +54,9 @@ def generate_chart(model_response, transactionId):
         # Add forecast month
         all_months.add(next_month)
         months = sorted(all_months)
+        #months[-1] = f"{months[-1]} (Proyección)"
         apps = sorted(all_apps)
 
-        #add proyeccion
-        months[-1] = f"{months[-1]} (Proyección)"
         # Prepare for plotting
         bottom = [0] * len(months)
         x = range(len(months))
@@ -69,14 +68,14 @@ def generate_chart(model_response, transactionId):
 
         # Softer, pastel-style color cycle
         color_cycle = cycle([
-            "#A1C9F4",  # soft blue
-            "#FFB482",  # soft orange
-            "#8DE5A1",  # soft green
-            "#FF9F9B",  # soft red
-            "#D0BBFF",  # soft purple
-            "#DEBB9B",  # soft brown
-            "#FAB0E4",  # soft pink
-            "#CFCFCF"   # light gray
+             "#4F81BD",  # soft blue
+            "#C0504D",  # muted red
+            "#9BBB59",  # olive green
+            "#8064A2",  # lavender purple
+            "#4BACC6",  # teal
+            "#F79646",  # orange
+            "#7F7F7F",  # soft gray
+            "#2E75B6",  # slightly bolder blue
         ])
 
         for app in apps:
