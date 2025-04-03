@@ -50,6 +50,7 @@ def generate_chart(model_response, transactionId):
             last_value = grouped[latest_month].get(app, 0)
             projected_value = last_value * float(variationPercentage)  # 10% increase
             grouped[next_month][app] = projected_value
+            
 
         # Add forecast month
         all_months.add(next_month)
