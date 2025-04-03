@@ -17,7 +17,7 @@ def generate_chart(model_response, transactionId):
         model_response = json.loads(model_response)
         logger.info(f"model_response: {model_response}")
 
-        cost_app_per_month = model_response["costSummary"]["costByAppsPerMonths"]
+        cost_app_per_month = model_response["costSummary"]["costByApplicationsByMonths"]
         variationPercentage = model_response["forecasting"]["variationPercentage"]
         logger.info(f"cost_app_per_month: {json.dumps(cost_app_per_month)}")
 
