@@ -24,15 +24,24 @@ def home():
 @app.route("/agent-chart-creator", methods=['POST'])
 def subcription():
    try:
+        
+        # Get the data from the request
         data = json.loads(request.data)
         message = json.loads(data['Message'])
         transactionId = message['transactionId']
+        report_type = message['report_type']
+        bucket_name = message['bucket_name']
 
+        # Get the data from the dynamodb
         logger.info(f" message : {message}")
         response_table_transaction = get_transaction_by_id(transactionId)
         logger.info(f" response_dynamodb {response_table_transaction}")
-        generate_chart(response_table_transaction['response_model'],transactionId)
-        send_eventbridge_message(transactionId)
+
+        # Generate the chart
+        generate_chart(response_table_transaction['response_model'],transactionId,bucket_name)
+
+        # Send the eventbridge message
+        send_eventbridge_message(transactionId, bucket_name, report_type)
 
         return jsonify({"message": "Start building a chart", "data":data}), 200
    except Exception as ex:
@@ -62,7 +71,7 @@ def get_transaction_by_id(transaction_id):
         logger.info(f"Error getting item: {ex}")
         return None
     
-def send_eventbridge_message(transaction_id):
+def send_eventbridge_message(transaction_id, bucket_name, report_type):
     try:
         response = eventbridge.put_events(
             Entries=[
@@ -70,7 +79,9 @@ def send_eventbridge_message(transaction_id):
                     "Source": "agent.document.analysis",  # should match the rule's `source`
                     "DetailType": "summary_notify",        # should match the rule's `detail_type`
                     "Detail": json.dumps({
-                        "transactionId": transaction_id
+                        "transactionId": transaction_id,
+                        "bucket_name": bucket_name,
+                        "report_type": report_type
                     }),
                     "EventBusName": "default"  # unless you're using a custom EventBus
                 }

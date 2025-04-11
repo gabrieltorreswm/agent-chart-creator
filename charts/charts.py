@@ -12,24 +12,26 @@ s3_client = boto3.client("s3")
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-def generate_chart(model_response, transactionId):
+def generate_chart(model_response, transactionId, bucket_name):
     try:
+        current_month = datetime.utcnow().strftime("%Y-%m")
         model_response = json.loads(model_response)
         logger.info(f"model_response: {model_response}")
 
         cost_app_per_month = model_response["costSummary"]["costByApplicationsByMonths"]
+        filter_cost_app_per_month = [item for item in cost_app_per_month if item["month"] !=  current_month]
         variationPercentage = model_response["forecasting"]["variationPercentage"]
-        logger.info(f"cost_app_per_month: {json.dumps(cost_app_per_month)}")
+        logger.info(f"cost_app_per_month: {json.dumps(filter_cost_app_per_month)}")
 
         grouped = defaultdict(lambda: defaultdict(float))
         all_apps = set()
         all_months = set()
 
         # Organize data by month and application
-        for entry in cost_app_per_month:
+        for entry in filter_cost_app_per_month:
             app = entry["application"]
             month = entry["month"]
-            cost = float(entry["cost"].replace("$", ""))
+            cost = float(entry["cost"].replace("USD", ""))
 
             grouped[month][app] += cost
             all_apps.add(app)
@@ -127,7 +129,6 @@ def generate_chart(model_response, transactionId):
         logger.info("Chart saved locally as chart.png upload_file")
 
         # Upload to S3
-        bucket_name = "agent-document-analysis-result-analysis"
         s3_client.upload_file(object_key, bucket_name, object_key)
         logger.info(f"Chart uploaded to s3://{bucket_name}/{object_key}")
 
