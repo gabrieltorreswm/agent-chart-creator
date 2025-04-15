@@ -4,7 +4,8 @@ import numpy as np
 import json
 import logging
 import boto3
-from charts.charts import generate_chart
+from charts.charts_daily import generate_chart as generate_chart_daily
+from charts.charts_month import generate_chart as generate_chart_month
 
 eventbridge = boto3.client("events")
 s3_client = boto3.client("s3")
@@ -38,7 +39,10 @@ def subcription():
         logger.info(f" response_dynamodb {response_table_transaction}")
 
         # Generate the chart
-        generate_chart(response_table_transaction['response_model'],transactionId,bucket_name)
+        if report_type == "daily":
+            generate_chart_daily(response_table_transaction['response_model'],transactionId,bucket_name)
+        else:
+            generate_chart_month(response_table_transaction['response_model'],transactionId,bucket_name)
 
         # Send the eventbridge message
         send_eventbridge_message(transactionId, bucket_name, report_type)
