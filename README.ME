@@ -1,12 +1,14 @@
 
 #Publish a new image on the repository
 
-    aws ecr-public get-login-password --profile bb-observability-pro | docker login --username AWS --password-stdin public.ecr.aws/p8c6l9b5
+aws ecr-public get-login-password --profile bb-observability-pro | docker login --username AWS --password-stdin public.ecr.aws/p8c6l9b5
 
-    docker build -t agent-chart-creator .
+docker build -t agent-chart-creator .
 
-    docker tag agent-chart-creator:latest public.ecr.aws/p8c6l9b5/agent-chart-creator:latest
+docker tag agent-chart-creator:latest public.ecr.aws/p8c6l9b5/agent-chart-creator:latest
 
-    docker push public.ecr.aws/p8c6l9b5/agent-chart-creator:latest
+docker push public.ecr.aws/p8c6l9b5/agent-chart-creator:latest
+
+#
 
 
